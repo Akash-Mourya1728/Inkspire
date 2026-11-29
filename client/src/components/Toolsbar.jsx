@@ -25,18 +25,19 @@ const tools = [
   { name: "Eraser", icon: Eraser, shortcut: "0" },
 ];
 
-export default function Toolbar() {
+export default function Toolbar({activeTool, setActiveTool}) {
   return (
     <aside className="absolute left-5 top-1/2 -translate-y-1/2 z-20">
       <div className="flex flex-col items-center gap-2 rounded-2xl border border-white/70 bg-white/85 p-2 shadow-xl shadow-purple-200/40 backdrop-blur-xl">
         {tools.map((tool, index) => {
           const Icon = tool.icon;
-          const isActive = index === 0;
+          const isActive = activeTool === tool.name;
 
           return (
             <button
               key={tool.name}
               title={`${tool.name} (${tool.shortcut})`}
+              onClick={() => setActiveTool(tool.name)}
               className={`group relative flex h-11 w-11 items-center justify-center rounded-xl transition-all duration-200 ${
                 isActive
                   ? "bg-violet-600 text-white shadow-md shadow-violet-300"
