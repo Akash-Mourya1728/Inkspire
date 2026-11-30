@@ -1,17 +1,78 @@
-
+import { useState } from "react";
 import { MousePointer2, Plus } from "lucide-react";
 
 export default function Canvas({activeTool}) {
-  return (
-    <section
-      className="relative flex-1 overflow-hidden bg-[#faf9ff]"
-      style={{
-        backgroundImage:
-          "radial-gradient(circle, #d8d3e8 1px, transparent 1px)",
-        backgroundSize: "22px 22px",
-      }}
 
-    >
+  const [shapes, setShapes] = useState([]);
+  const [startPoint, setStartPoint] = useState(null);
+  const [currentPoint, setCurrentPoint] = useState(null);
+
+  function handlePointerDown(event) {
+  if (activeTool !== "Rectangle") return;
+
+  event.currentTarget.setPointerCapture(event.pointerId);
+
+  const point = getPointerPosition(event);
+
+    setStartPoint(point);
+    setCurrentPoint(point);
+  }
+
+  function handlePointerMove(event) {
+    if (activeTool !== "Rectangle") return;
+
+    if (startPoint === null) return;
+
+    const point = getPointerPosition(event);
+
+    setCurrentPoint(point);
+  }
+  function getPointerPosition(event) {
+    const rect = event.currentTarget.getBoundingClientRect();
+
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+
+    return { x, y };
+  }
+
+  function handlePointerUp(event) {
+  if (activeTool !== "Rectangle") return;
+
+  if (startPoint === null || currentPoint === null) return;
+
+  const newShape = {
+    type: "Rectangle",
+
+    x: Math.min(startPoint.x, currentPoint.x),
+    y: Math.min(startPoint.y, currentPoint.y),
+
+    width: Math.abs(currentPoint.x - startPoint.x),
+    height: Math.abs(currentPoint.y - startPoint.y),
+  };
+
+  setShapes((prevShapes) => [...prevShapes, newShape]);
+
+  setStartPoint(null);
+  setCurrentPoint(null);
+  }
+
+
+
+  return (
+  <section
+    className="relative flex-1 overflow-hidden bg-[#faf9ff]"
+    onPointerDown={handlePointerDown}
+    onPointerMove={handlePointerMove}
+    onPointerUp={handlePointerUp}
+    style={{
+      backgroundImage:
+        "radial-gradient(circle, #d8d3e8 1px, transparent 1px)",
+      backgroundSize: "22px 22px",
+    }}
+  >
+
+
       <div className="absolute left-1/2 top-5 -translate-x-1/2 rounded-xl border border-violet-100 bg-white/90 px-4 py-2 shadow-sm backdrop-blur">
       <span className="text-xs text-slate-400">
         Active tool
@@ -21,6 +82,44 @@ export default function Canvas({activeTool}) {
         {activeTool}
       </span>
     </div>
+    
+
+    <svg
+      className="absolute inset-0 h-full w-full"
+      style={{ pointerEvents: "none" }}
+    >
+      {shapes.map((shape, index) => (
+        <rect
+          key={index}
+          x={shape.x}
+          y={shape.y}
+          width={shape.width}
+          height={shape.height}
+          fill="rgba(139, 92, 246, 0.10)"
+          stroke="#8b5cf6"
+          strokeWidth={2}
+          rx={4}
+        />
+      ))}
+
+      {activeTool === "Rectangle" &&
+  startPoint &&
+  currentPoint && (
+    <rect
+      x={Math.min(startPoint.x, currentPoint.x)}
+      y={Math.min(startPoint.y, currentPoint.y)}
+      width={Math.abs(currentPoint.x - startPoint.x)}
+      height={Math.abs(currentPoint.y - startPoint.y)}
+      fill="rgba(139, 92, 246, 0.10)"
+      stroke="#8b5cf6"
+      strokeWidth={2}
+      strokeDasharray="6 4"
+      rx={4}
+    />
+  )}
+
+    </svg>
+
 
       {/* Canvas welcome message */}
       <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
