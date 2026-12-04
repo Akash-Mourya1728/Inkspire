@@ -8,8 +8,6 @@ export default function Canvas({ activeTool }) {
   const [selectedShapeId, setSelectedShapeId] = useState(null);
   const [dragOffset, setDragOffset] = useState(null);
 
-
-
 function getPointerPosition(event) {
   const rect = event.currentTarget.getBoundingClientRect();
 
@@ -18,8 +16,7 @@ function getPointerPosition(event) {
 
   return { x, y };
 }
-
-
+// pointer Down
   function handlePointerDown(event) {
     const point = getPointerPosition(event);
 
