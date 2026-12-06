@@ -7,6 +7,8 @@ export default function Canvas({ activeTool }) {
   const [currentPoint, setCurrentPoint] = useState(null);
   const [selectedShapeId, setSelectedShapeId] = useState(null);
   const [dragOffset, setDragOffset] = useState(null);
+  const [resizeHandle, setResizeHandle] = useState(null);
+  const [resizeStart, setResizeStart] = useState(null);
 
 function getPointerPosition(event) {
   const rect = event.currentTarget.getBoundingClientRect();
@@ -17,79 +19,161 @@ function getPointerPosition(event) {
   return { x, y };
 }
 // pointer Down
-  function handlePointerDown(event) {
-    const point = getPointerPosition(event);
 
-    // Select tool
-    if (activeTool === "Select") {
-      const clickedShape = [...shapes].reverse().find((shape) => {
+function handlePointerDown(event) {
+  const point = getPointerPosition(event);
+
+  if (activeTool === "Select") {
+    // Check whether a resize handle was clicked
+    const selectedShape = shapes.find(
+      (shape) => shape.id === selectedShapeId
+    );
+
+    if (selectedShape) {
+      const handles = [
+        { name: "top-left", x: selectedShape.x, y: selectedShape.y },
+        { name: "top-right", x: selectedShape.x + selectedShape.width, y: selectedShape.y },
+        { name: "bottom-left", x: selectedShape.x, y: selectedShape.y + selectedShape.height },
+        { name: "bottom-right", x: selectedShape.x + selectedShape.width, y: selectedShape.y + selectedShape.height },
+      ];
+
+      const clickedHandle = handles.find((handle) => {
         return (
-          point.x >= shape.x &&
-          point.x <= shape.x + shape.width &&
-          point.y >= shape.y &&
-          point.y <= shape.y + shape.height
+          Math.abs(point.x - handle.x) <= 10 &&
+          Math.abs(point.y - handle.y) <= 10
         );
       });
 
-      setSelectedShapeId(clickedShape ? clickedShape.id : null);
-
-      if (clickedShape) {
+      if (clickedHandle) {
         event.currentTarget.setPointerCapture(event.pointerId);
 
-        setDragOffset({
-          x: point.x - clickedShape.x,
-          y: point.y - clickedShape.y,
+        setResizeHandle(clickedHandle.name);
+        setResizeStart({
+          ...selectedShape,
         });
-      } else {
+
         setDragOffset(null);
+        return;
       }
-
-      return;
     }
 
-    // Rectangle tool
-    if (activeTool !== "Rectangle") return;
-
-    event.currentTarget.setPointerCapture(event.pointerId);
-
-    setStartPoint(point);
-    setCurrentPoint(point);
-  }
-
-  function handlePointerMove(event) {
-    const point = getPointerPosition(event);
-
-    // Select tool: move selected rectangle
-    if (activeTool === "Select") {
-      if (selectedShapeId === null || dragOffset === null) return;
-
-      setShapes((prevShapes) =>
-        prevShapes.map((shape) => {
-          if (shape.id !== selectedShapeId) return shape;
-
-          return {
-            ...shape,
-            x: point.x - dragOffset.x,
-            y: point.y - dragOffset.y,
-          };
-        }),
+    // Normal shape selection
+    const clickedShape = [...shapes].reverse().find((shape) => {
+      return (
+        point.x >= shape.x &&
+        point.x <= shape.x + shape.width &&
+        point.y >= shape.y &&
+        point.y <= shape.y + shape.height
       );
+    });
 
-      return;
+    setSelectedShapeId(clickedShape ? clickedShape.id : null);
+    setResizeHandle(null);
+    setResizeStart(null);
+
+    if (clickedShape) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+
+      setDragOffset({
+        x: point.x - clickedShape.x,
+        y: point.y - clickedShape.y,
+      });
+    } else {
+      setDragOffset(null);
     }
 
-    // Rectangle tool: live preview
-    if (activeTool !== "Rectangle") return;
-    if (startPoint === null) return;
-
-    setCurrentPoint(point);
+    return;
   }
+
+  if (activeTool !== "Rectangle") return;
+
+  event.currentTarget.setPointerCapture(event.pointerId);
+
+  setStartPoint(point);
+  setCurrentPoint(point);
+}
+
+
+  
+function handlePointerMove(event) {
+  const point = getPointerPosition(event);
+
+  // Resize selected rectangle
+  if (activeTool === "Select" && resizeHandle && resizeStart) {
+    const original = resizeStart;
+
+    let x1 = original.x;
+    let y1 = original.y;
+    let x2 = original.x + original.width;
+    let y2 = original.y + original.height;
+
+    if (resizeHandle.includes("left")) {
+      x1 = point.x;
+    }
+
+    if (resizeHandle.includes("right")) {
+      x2 = point.x;
+    }
+
+    if (resizeHandle.includes("top")) {
+      y1 = point.y;
+    }
+
+    if (resizeHandle.includes("bottom")) {
+      y2 = point.y;
+    }
+
+    setShapes((prevShapes) =>
+      prevShapes.map((shape) =>
+        shape.id === selectedShapeId
+          ? {
+              ...shape,
+              x: Math.min(x1, x2),
+              y: Math.min(y1, y2),
+              width: Math.abs(x2 - x1),
+              height: Math.abs(y2 - y1),
+            }
+          : shape
+      )
+    );
+
+    return;
+  }
+
+  // Move selected rectangle
+  if (activeTool === "Select") {
+    if (selectedShapeId === null || dragOffset === null) return;
+
+    setShapes((prevShapes) =>
+      prevShapes.map((shape) =>
+        shape.id === selectedShapeId
+          ? {
+              ...shape,
+              x: point.x - dragOffset.x,
+              y: point.y - dragOffset.y,
+            }
+          : shape
+      )
+    );
+
+    return;
+  }
+
+  // Rectangle live preview
+  if (activeTool !== "Rectangle") return;
+  if (startPoint === null) return;
+
+  setCurrentPoint(point);
+}
+
 
   function handlePointerUp(event) {
     if (activeTool === "Select") {
-      setDragOffset(null);
-      return;
-    }
+    setDragOffset(null);
+    setResizeHandle(null);
+    setResizeStart(null);
+    return;
+  }
     if (activeTool !== "Rectangle") return;
     if (startPoint === null) return;
 
@@ -152,6 +236,29 @@ function getPointerPosition(event) {
             rx={4}
           />
         ))}
+
+              {shapes
+        .filter((shape) => shape.id === selectedShapeId)
+        .map((shape) => {
+          const handles = [
+            { x: shape.x, y: shape.y },
+            { x: shape.x + shape.width, y: shape.y },
+            { x: shape.x, y: shape.y + shape.height },
+            { x: shape.x + shape.width, y: shape.y + shape.height },
+          ];
+
+          return handles.map((handle, index) => (
+            <circle
+              key={index}
+              cx={handle.x}
+              cy={handle.y}
+              r={5}
+              fill="white"
+              stroke="#ec4899"
+              strokeWidth={2}
+            />
+          ));
+        })}
 
         {activeTool === "Rectangle" && startPoint && currentPoint && (
           <rect
