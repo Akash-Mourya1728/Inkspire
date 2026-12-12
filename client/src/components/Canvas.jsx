@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { MousePointer2, Plus } from "lucide-react";
+import { useState, useRef } from "react";
 
 export default function Canvas({ activeTool }) {
   const [shapes, setShapes] = useState([]);
@@ -9,6 +9,38 @@ export default function Canvas({ activeTool }) {
   const [dragOffset, setDragOffset] = useState(null);
   const [resizeHandle, setResizeHandle] = useState(null);
   const [resizeStart, setResizeStart] = useState(null);
+  const [history, setHistory] = useState([[]]);
+  const [historyIndex, setHistoryIndex] = useState(0);
+  const actionStartShapesRef = useRef(null);
+
+  function saveHistory(nextShapes) {
+  const updatedHistory = history.slice(0, historyIndex + 1);
+
+  updatedHistory.push(nextShapes);
+
+  setHistory(updatedHistory);
+  setHistoryIndex(updatedHistory.length - 1);
+}
+
+function undo() {
+  if (historyIndex === 0) return;
+
+  const nextIndex = historyIndex - 1;
+
+  setHistoryIndex(nextIndex);
+  setShapes(history[nextIndex]);
+  setSelectedShapeId(null);
+}
+
+function redo() {
+  if (historyIndex === history.length - 1) return;
+
+  const nextIndex = historyIndex + 1;
+
+  setHistoryIndex(nextIndex);
+  setShapes(history[nextIndex]);
+  setSelectedShapeId(null);
+}
 
 function getPointerPosition(event) {
   const rect = event.currentTarget.getBoundingClientRect();
@@ -24,11 +56,11 @@ function handlePointerDown(event) {
   const point = getPointerPosition(event);
 
   if (activeTool === "Select") {
-    // Check whether a resize handle was clicked
     const selectedShape = shapes.find(
       (shape) => shape.id === selectedShapeId
     );
 
+    // Resize handles
     if (selectedShape) {
       const handles = [
         { name: "top-left", x: selectedShape.x, y: selectedShape.y },
@@ -37,42 +69,41 @@ function handlePointerDown(event) {
         { name: "bottom-right", x: selectedShape.x + selectedShape.width, y: selectedShape.y + selectedShape.height },
       ];
 
-      const clickedHandle = handles.find((handle) => {
-        return (
-          Math.abs(point.x - handle.x) <= 10 &&
-          Math.abs(point.y - handle.y) <= 10
-        );
-      });
+      const clickedHandle = handles.find((handle) =>
+        Math.abs(point.x - handle.x) <= 10 &&
+        Math.abs(point.y - handle.y) <= 10
+      );
 
       if (clickedHandle) {
         event.currentTarget.setPointerCapture(event.pointerId);
 
-        setResizeHandle(clickedHandle.name);
-        setResizeStart({
-          ...selectedShape,
-        });
+        actionStartShapesRef.current = [...shapes];
 
+        setResizeHandle(clickedHandle.name);
+        setResizeStart({ ...selectedShape });
         setDragOffset(null);
+
         return;
       }
     }
 
-    // Normal shape selection
-    const clickedShape = [...shapes].reverse().find((shape) => {
-      return (
-        point.x >= shape.x &&
-        point.x <= shape.x + shape.width &&
-        point.y >= shape.y &&
-        point.y <= shape.y + shape.height
-      );
-    });
+    // Normal selection
+    const clickedShape = [...shapes].reverse().find((shape) =>
+      point.x >= shape.x &&
+      point.x <= shape.x + shape.width &&
+      point.y >= shape.y &&
+      point.y <= shape.y + shape.height
+    );
 
     setSelectedShapeId(clickedShape ? clickedShape.id : null);
+
     setResizeHandle(null);
     setResizeStart(null);
 
     if (clickedShape) {
       event.currentTarget.setPointerCapture(event.pointerId);
+
+      actionStartShapesRef.current = [...shapes];
 
       setDragOffset({
         x: point.x - clickedShape.x,
@@ -80,6 +111,7 @@ function handlePointerDown(event) {
       });
     } else {
       setDragOffset(null);
+      actionStartShapesRef.current = null;
     }
 
     return;
@@ -94,7 +126,6 @@ function handlePointerDown(event) {
 }
 
 
-  
 function handlePointerMove(event) {
   const point = getPointerPosition(event);
 
@@ -107,21 +138,10 @@ function handlePointerMove(event) {
     let x2 = original.x + original.width;
     let y2 = original.y + original.height;
 
-    if (resizeHandle.includes("left")) {
-      x1 = point.x;
-    }
-
-    if (resizeHandle.includes("right")) {
-      x2 = point.x;
-    }
-
-    if (resizeHandle.includes("top")) {
-      y1 = point.y;
-    }
-
-    if (resizeHandle.includes("bottom")) {
-      y2 = point.y;
-    }
+    if (resizeHandle.includes("left")) x1 = point.x;
+    if (resizeHandle.includes("right")) x2 = point.x;
+    if (resizeHandle.includes("top")) y1 = point.y;
+    if (resizeHandle.includes("bottom")) y2 = point.y;
 
     setShapes((prevShapes) =>
       prevShapes.map((shape) =>
@@ -159,45 +179,60 @@ function handlePointerMove(event) {
     return;
   }
 
-  // Rectangle live preview
+  // Rectangle preview
   if (activeTool !== "Rectangle") return;
   if (startPoint === null) return;
 
   setCurrentPoint(point);
 }
 
+ function handlePointerUp(event) {
+  if (activeTool === "Select") {
+    const originalShapes = actionStartShapesRef.current;
 
-  function handlePointerUp(event) {
-    if (activeTool === "Select") {
+    if (originalShapes !== null) {
+      const hasChanged =
+        JSON.stringify(originalShapes) !== JSON.stringify(shapes);
+
+      if (hasChanged) {
+        saveHistory(shapes);
+      }
+    }
+
+    actionStartShapesRef.current = null;
+
     setDragOffset(null);
     setResizeHandle(null);
     setResizeStart(null);
+
     return;
   }
-    if (activeTool !== "Rectangle") return;
-    if (startPoint === null) return;
 
-    // Mouse release ki exact position
-    const point = getPointerPosition(event);
+  if (activeTool !== "Rectangle") return;
+  if (startPoint === null) return;
 
-    const newShape = {
-      id: crypto.randomUUID(),
-      type: "Rectangle",
-      x: Math.min(startPoint.x, point.x),
-      y: Math.min(startPoint.y, point.y),
-      width: Math.abs(point.x - startPoint.x),
-      height: Math.abs(point.y - startPoint.y),
-    };
+  const point = getPointerPosition(event);
 
-    // Shape ko permanent list mein add karo
-    if (newShape.width > 0 && newShape.height > 0) {
-      setShapes((prevShapes) => [...prevShapes, newShape]);
-    }
+  const newShape = {
+    id: crypto.randomUUID(),
+    type: "Rectangle",
+    x: Math.min(startPoint.x, point.x),
+    y: Math.min(startPoint.y, point.y),
+    width: Math.abs(point.x - startPoint.x),
+    height: Math.abs(point.y - startPoint.y),
+  };
 
-    // Drawing complete — preview reset
-    setStartPoint(null);
-    setCurrentPoint(null);
+  if (newShape.width > 0 && newShape.height > 0) {
+    const updatedShapes = [...shapes, newShape];
+
+    setShapes(updatedShapes);
+    saveHistory(updatedShapes);
   }
+
+  setStartPoint(null);
+  setCurrentPoint(null);
+}
+
 
   return (
     <section
@@ -218,6 +253,16 @@ function handlePointerMove(event) {
           {activeTool}
         </span>
       </div>
+
+      <div className="absolute left-5 top-20 z-50 flex gap-2">
+  <button onClick={undo} className="rounded bg-white px-3 py-2 shadow">
+    Undo
+  </button>
+
+  <button onClick={redo} className="rounded bg-white px-3 py-2 shadow">
+    Redo
+  </button>
+</div>
 
       <svg
         className="absolute inset-0 h-full w-full"
@@ -273,6 +318,7 @@ function handlePointerMove(event) {
             rx={4}
           />
         )}
+
       </svg>
 
       {/* Canvas welcome message */}
