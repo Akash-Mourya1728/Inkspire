@@ -1,5 +1,5 @@
 import { MousePointer2, Plus } from "lucide-react";
-import { useState, useRef } from "react";
+import { useState, useRef ,useEffect} from "react";
 
 export default function Canvas({ activeTool }) {
   const [shapes, setShapes] = useState([]);
@@ -12,6 +12,53 @@ export default function Canvas({ activeTool }) {
   const [history, setHistory] = useState([[]]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const actionStartShapesRef = useRef(null);
+
+
+  useEffect(() => {
+  function handleKeyDown(event) {
+    // Sirf Delete aur Backspace handle karenge
+    if (event.key !== "Delete" && event.key !== "Backspace") {
+      return;
+    }
+
+    // Agar user input ya textarea mein type kar raha hai,
+    // toh shape delete nahi karna.
+    const target = event.target;
+
+    if (
+      target instanceof HTMLElement &&
+      (target.isContentEditable ||
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA")
+    ) {
+      return;
+    }
+
+    // Koi shape selected nahi hai
+    if (selectedShapeId === null) return;
+
+    // Selected shape ko remove karo
+    const updatedShapes = shapes.filter(
+      (shape) => shape.id !== selectedShapeId
+    );
+
+    if (updatedShapes.length === shapes.length) return;
+
+    event.preventDefault();
+
+    setShapes(updatedShapes);
+    saveHistory(updatedShapes);
+    setSelectedShapeId(null);
+  }
+
+  window.addEventListener("keydown", handleKeyDown);
+
+  return () => {
+    window.removeEventListener("keydown", handleKeyDown);
+  };
+}, [selectedShapeId, shapes, history, historyIndex]);
+
+
 
   function saveHistory(nextShapes) {
   const updatedHistory = history.slice(0, historyIndex + 1);
