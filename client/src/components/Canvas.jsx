@@ -15,41 +15,68 @@ export default function Canvas({ activeTool }) {
 
 
   useEffect(() => {
-  function handleKeyDown(event) {
-    // Sirf Delete aur Backspace handle karenge
-    if (event.key !== "Delete" && event.key !== "Backspace") {
-      return;
-    }
+function handleKeyDown(event) {
+  const target = event.target;
 
-    // Agar user input ya textarea mein type kar raha hai,
-    // toh shape delete nahi karna.
-    const target = event.target;
+  if (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target.tagName === "INPUT" ||
+      target.tagName === "TEXTAREA")
+  ) {
+    return;
+  }
 
-    if (
-      target instanceof HTMLElement &&
-      (target.isContentEditable ||
-        target.tagName === "INPUT" ||
-        target.tagName === "TEXTAREA")
-    ) {
-      return;
-    }
+  // Duplicate: Ctrl + D
+  if (
+    (event.ctrlKey || event.metaKey) &&
+    event.key.toLowerCase() === "d"
+  ) {
+    event.preventDefault();
 
-    // Koi shape selected nahi hai
     if (selectedShapeId === null) return;
 
-    // Selected shape ko remove karo
-    const updatedShapes = shapes.filter(
-      (shape) => shape.id !== selectedShapeId
+    const selectedShape = shapes.find(
+      (shape) => shape.id === selectedShapeId
     );
 
-    if (updatedShapes.length === shapes.length) return;
+    if (!selectedShape) return;
 
-    event.preventDefault();
+    const duplicatedShape = {
+      ...selectedShape,
+      id: crypto.randomUUID(),
+      x: selectedShape.x + 20,
+      y: selectedShape.y + 20,
+    };
+
+    const updatedShapes = [...shapes, duplicatedShape];
 
     setShapes(updatedShapes);
     saveHistory(updatedShapes);
-    setSelectedShapeId(null);
+    setSelectedShapeId(duplicatedShape.id);
+
+    return;
   }
+
+  // Delete: Delete / Backspace
+  if (event.key !== "Delete" && event.key !== "Backspace") {
+    return;
+  }
+
+  if (selectedShapeId === null) return;
+
+  const updatedShapes = shapes.filter(
+    (shape) => shape.id !== selectedShapeId
+  );
+
+  if (updatedShapes.length === shapes.length) return;
+
+  event.preventDefault();
+
+  setShapes(updatedShapes);
+  saveHistory(updatedShapes);
+  setSelectedShapeId(null);
+}
 
   window.addEventListener("keydown", handleKeyDown);
 
