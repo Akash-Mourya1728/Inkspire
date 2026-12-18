@@ -27,6 +27,28 @@ function handleKeyDown(event) {
     return;
   }
 
+  // Undo: Ctrl + Z
+if (
+  (event.ctrlKey || event.metaKey) &&
+  event.key.toLowerCase() === "z" &&
+  !event.shiftKey
+) {
+  event.preventDefault();
+  undo();
+  return;
+}
+
+// Redo: Ctrl + Y or Ctrl + Shift + Z
+if (
+  (event.ctrlKey || event.metaKey) &&
+  (event.key.toLowerCase() === "y" ||
+    (event.key.toLowerCase() === "z" && event.shiftKey))
+) {
+  event.preventDefault();
+  redo();
+  return;
+}
+
   // Duplicate: Ctrl + D
   if (
     (event.ctrlKey || event.metaKey) &&
