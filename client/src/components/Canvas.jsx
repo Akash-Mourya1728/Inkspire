@@ -12,6 +12,7 @@ export default function Canvas({ activeTool }) {
   const [history, setHistory] = useState([[]]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const actionStartShapesRef = useRef(null);
+  const [zoom, setZoom] = useState(1);
 
 
   useEffect(() => {
@@ -48,6 +49,7 @@ if (
   redo();
   return;
 }
+
 
   // Duplicate: Ctrl + D
   if (
@@ -138,11 +140,23 @@ function redo() {
   setSelectedShapeId(null);
 }
 
+function zoomIn() {
+  setZoom((prevZoom) => Math.min(prevZoom + 0.1, 2));
+}
+
+function zoomOut() {
+  setZoom((prevZoom) => Math.max(prevZoom - 0.1, 0.25));
+}
+
+function resetZoom() {
+  setZoom(1);
+}
+
 function getPointerPosition(event) {
   const rect = event.currentTarget.getBoundingClientRect();
 
-  const x = event.clientX - rect.left;
-  const y = event.clientY - rect.top;
+  const x = (event.clientX - rect.left) / zoom;
+  const y = (event.clientY - rect.top) / zoom;
 
   return { x, y };
 }
@@ -364,6 +378,7 @@ function handlePointerMove(event) {
         className="absolute inset-0 h-full w-full"
         style={{ pointerEvents: "none" }}
       >
+      <g transform={`scale(${zoom})`}>
         {shapes.map((shape, index) => (
           <rect
             key={index}
@@ -414,7 +429,7 @@ function handlePointerMove(event) {
             rx={4}
           />
         )}
-
+      </g>
       </svg>
 
       {/* Canvas welcome message */}
@@ -438,11 +453,31 @@ function handlePointerMove(event) {
       </div>
 
       {/* Zoom controls */}
-      <div className="absolute bottom-5 right-5 flex items-center gap-3 rounded-xl border border-white bg-white/90 px-4 py-2.5 shadow-sm backdrop-blur">
-        <span className="text-sm font-medium text-slate-500">−</span>
-        <span className="text-xs font-semibold text-slate-600">100%</span>
-        <span className="text-sm font-medium text-slate-500">+</span>
-      </div>
+    <div
+      className="absolute bottom-5 right-5 flex items-center gap-3 rounded-xl border border-white bg-white/90 px-4 py-2.5 shadow-sm backdrop-blur"
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <button
+        onClick={zoomOut}
+        className="text-lg font-semibold text-slate-600"
+      >
+        −
+      </button>
+
+      <button
+        onClick={resetZoom}
+        className="text-xs font-semibold text-slate-600"
+      >
+        {Math.round(zoom * 100)}%
+      </button>
+
+      <button
+        onClick={zoomIn}
+        className="text-lg font-semibold text-slate-600"
+      >
+        +
+      </button>
+    </div>
     </section>
   );
 }
