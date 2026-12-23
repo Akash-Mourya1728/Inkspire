@@ -13,6 +13,9 @@ export default function Canvas({ activeTool }) {
   const [historyIndex, setHistoryIndex] = useState(0);
   const actionStartShapesRef = useRef(null);
   const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+
+const panStartRef = useRef(null);
 
 
   useEffect(() => {
@@ -155,8 +158,8 @@ function resetZoom() {
 function getPointerPosition(event) {
   const rect = event.currentTarget.getBoundingClientRect();
 
-  const x = (event.clientX - rect.left) / zoom;
-  const y = (event.clientY - rect.top) / zoom;
+  const x = (event.clientX - rect.left - pan.x) / zoom;
+  const y = (event.clientY - rect.top - pan.y) / zoom;
 
   return { x, y };
 }
@@ -164,6 +167,20 @@ function getPointerPosition(event) {
 
 function handlePointerDown(event) {
   const point = getPointerPosition(event);
+
+  // Hand Tool: Start Canvas Pan
+if (activeTool === "Hand") {
+  event.currentTarget.setPointerCapture(event.pointerId);
+
+  panStartRef.current = {
+    mouseX: event.clientX,
+    mouseY: event.clientY,
+    panX: pan.x,
+    panY: pan.y,
+  };
+
+  return;
+}
 
   if (activeTool === "Select") {
     const selectedShape = shapes.find(
@@ -239,6 +256,19 @@ function handlePointerDown(event) {
 function handlePointerMove(event) {
   const point = getPointerPosition(event);
 
+  // Hand Tool: Move Canvas
+if (activeTool === "Hand" && panStartRef.current) {
+  const dx = event.clientX - panStartRef.current.mouseX;
+  const dy = event.clientY - panStartRef.current.mouseY;
+
+  setPan({
+    x: panStartRef.current.panX + dx,
+    y: panStartRef.current.panY + dy,
+  });
+
+  return;
+}
+
   // Resize selected rectangle
   if (activeTool === "Select" && resizeHandle && resizeStart) {
     const original = resizeStart;
@@ -297,6 +327,13 @@ function handlePointerMove(event) {
 }
 
  function handlePointerUp(event) {
+  // Hand Tool: Stop Canvas Pan
+if (activeTool === "Hand") {
+  panStartRef.current = null;
+  return;
+}
+
+
   if (activeTool === "Select") {
     const originalShapes = actionStartShapesRef.current;
 
@@ -353,7 +390,8 @@ function handlePointerMove(event) {
       style={{
         backgroundImage:
           "radial-gradient(circle, #d8d3e8 1px, transparent 1px)",
-        backgroundSize: "22px 22px",
+        backgroundSize: `${22 * zoom}px ${22 * zoom}px`,
+        backgroundPosition: `${pan.x}px ${pan.y}px`,
       }}
     >
       <div className="absolute left-1/2 top-5 -translate-x-1/2 rounded-xl border border-violet-100 bg-white/90 px-4 py-2 shadow-sm backdrop-blur">
@@ -378,7 +416,7 @@ function handlePointerMove(event) {
         className="absolute inset-0 h-full w-full"
         style={{ pointerEvents: "none" }}
       >
-      <g transform={`scale(${zoom})`}>
+      <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
         {shapes.map((shape, index) => (
           <rect
             key={index}
