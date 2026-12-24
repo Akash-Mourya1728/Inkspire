@@ -214,13 +214,29 @@ if (activeTool === "Hand") {
       }
     }
 
-    // Normal selection
-    const clickedShape = [...shapes].reverse().find((shape) =>
-      point.x >= shape.x &&
-      point.x <= shape.x + shape.width &&
-      point.y >= shape.y &&
-      point.y <= shape.y + shape.height
-    );
+const clickedShape = [...shapes].reverse().find((shape) => {
+  if (shape.type === "Circle") {
+    const centerX = shape.x + shape.width / 2;
+    const centerY = shape.y + shape.height / 2;
+
+    const radiusX = shape.width / 2;
+    const radiusY = shape.height / 2;
+
+    if (radiusX === 0 || radiusY === 0) return false;
+
+    const dx = (point.x - centerX) / radiusX;
+    const dy = (point.y - centerY) / radiusY;
+
+    return dx * dx + dy * dy <= 1;
+  }
+
+  return (
+    point.x >= shape.x &&
+    point.x <= shape.x + shape.width &&
+    point.y >= shape.y &&
+    point.y <= shape.y + shape.height
+  );
+});
 
     setSelectedShapeId(clickedShape ? clickedShape.id : null);
 
@@ -244,7 +260,9 @@ if (activeTool === "Hand") {
     return;
   }
 
-  if (activeTool !== "Rectangle") return;
+if (activeTool !== "Rectangle" && activeTool !== "Circle") {
+  return;
+}
 
   event.currentTarget.setPointerCapture(event.pointerId);
 
@@ -319,11 +337,14 @@ if (activeTool === "Hand" && panStartRef.current) {
     return;
   }
 
-  // Rectangle preview
-  if (activeTool !== "Rectangle") return;
-  if (startPoint === null) return;
+// Rectangle and Circle preview
+if (activeTool !== "Rectangle" && activeTool !== "Circle") {
+  return;
+}
 
-  setCurrentPoint(point);
+if (startPoint === null) return;
+
+setCurrentPoint(point);
 }
 
  function handlePointerUp(event) {
@@ -354,15 +375,16 @@ if (activeTool === "Hand") {
 
     return;
   }
-
-  if (activeTool !== "Rectangle") return;
+if (activeTool !== "Rectangle" && activeTool !== "Circle") {
+  return;
+}
   if (startPoint === null) return;
 
   const point = getPointerPosition(event);
 
   const newShape = {
     id: crypto.randomUUID(),
-    type: "Rectangle",
+    type: activeTool,
     x: Math.min(startPoint.x, point.x),
     y: Math.min(startPoint.y, point.y),
     width: Math.abs(point.x - startPoint.x),
@@ -417,19 +439,32 @@ if (activeTool === "Hand") {
         style={{ pointerEvents: "none" }}
       >
       <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
-        {shapes.map((shape, index) => (
-          <rect
-            key={index}
-            x={shape.x}
-            y={shape.y}
-            width={shape.width}
-            height={shape.height}
-            fill="rgba(139, 92, 246, 0.10)"
-            stroke={shape.id === selectedShapeId ? "#ec4899" : "#8b5cf6"}
-            strokeWidth={shape.id === selectedShapeId ? 3 : 2}
-            rx={4}
-          />
-        ))}
+{shapes.map((shape, index) => (
+  shape.type === "Circle" ? (
+    <ellipse
+      key={index}
+      cx={shape.x + shape.width / 2}
+      cy={shape.y + shape.height / 2}
+      rx={shape.width / 2}
+      ry={shape.height / 2}
+      fill="rgba(139, 92, 246, 0.10)"
+      stroke={shape.id === selectedShapeId ? "#ec4899" : "#8b5cf6"}
+      strokeWidth={shape.id === selectedShapeId ? 3 : 2}
+    />
+  ) : (
+    <rect
+      key={index}
+      x={shape.x}
+      y={shape.y}
+      width={shape.width}
+      height={shape.height}
+      fill="rgba(139, 92, 246, 0.10)"
+      stroke={shape.id === selectedShapeId ? "#ec4899" : "#8b5cf6"}
+      strokeWidth={shape.id === selectedShapeId ? 3 : 2}
+      rx={4}
+    />
+  )
+))}
 
               {shapes
         .filter((shape) => shape.id === selectedShapeId)
@@ -465,6 +500,19 @@ if (activeTool === "Hand") {
             strokeWidth={2}
             strokeDasharray="6 4"
             rx={4}
+          />
+        )}
+        {/* Circle Preview */}
+        {activeTool === "Circle" && startPoint && currentPoint && (
+          <ellipse
+            cx={(startPoint.x + currentPoint.x) / 2}
+            cy={(startPoint.y + currentPoint.y) / 2}
+            rx={Math.abs(currentPoint.x - startPoint.x) / 2}
+            ry={Math.abs(currentPoint.y - startPoint.y) / 2}
+            fill="rgba(139, 92, 246, 0.10)"
+            stroke="#8b5cf6"
+            strokeWidth={2}
+            strokeDasharray="6 4"
           />
         )}
       </g>
